@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Presensi Petugas Toilet</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            maroon: {
+              50: '#fdf2f4',
+              100: '#fbe5e9',
+              200: '#f5c4cd',
+              300: '#ec9aa8',
+              400: '#de6a7f',
+              500: '#c23b53',
+              600: '#9a1f38',
+              700: '#800020',
+              800: '#67001a',
+              900: '#4f0014'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    html, body { -webkit-tap-highlight-color: transparent; }
+    .screen { display: none; }
+    .screen.active { display: block; }
+    .screen.active > * { animation: naik 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+    .screen.active > *:nth-child(2) { animation-delay: 0.05s; }
+    .screen.active > *:nth-child(3) { animation-delay: 0.10s; }
+    .screen.active > *:nth-child(4) { animation-delay: 0.15s; }
+    .screen.active > *:nth-child(5) { animation-delay: 0.20s; }
+    .screen.active > *:nth-child(6) { animation-delay: 0.25s; }
+    @keyframes naik {
+      from { opacity: 0; transform: translateY(14px); }
+      to { opacity: 1; transform: none; }
+    }
+
+    #splash { transition: opacity 0.5s ease, visibility 0.5s; }
+    #splash.selesai { opacity: 0; visibility: hidden; pointer-events: none; }
+    .splash-logo { animation: logoMasuk 0.7s cubic-bezier(0.3, 1.4, 0.6, 1) both; }
+    .splash-judul { animation: naikSplash 0.6s ease 0.4s both; }
+    .splash-sub { animation: naikSplash 0.6s ease 0.6s both; }
+    .splash-bar { animation: naikSplash 0.6s ease 0.8s both; }
+    .splash-isi { width: 0; animation: isiBar 1.4s ease-in-out 0.9s forwards; }
+    @keyframes logoMasuk {
+      from { opacity: 0; transform: scale(0.4) rotate(-15deg); }
+      to { opacity: 1; transform: none; }
+    }
+    @keyframes naikSplash {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: none; }
+    }
+    @keyframes isiBar {
+      from { width: 0; }
+      to { width: 100%; }
+    }
+
+    .spinner { animation: putar 0.9s linear infinite; }
+    @keyframes putar { to { transform: rotate(360deg); } }
+
+    #overlay { animation: fadeIn 0.25s ease both; }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+    .mirror { transform: scaleX(-1); }
+
+    .pilih-pop { animation: pop 0.3s ease; }
+    @keyframes pop {
+      0% { transform: scale(0.92); }
+      60% { transform: scale(1.06); }
+      100% { transform: scale(1); }
+    }
+
+    .goyang { animation: goyang 0.4s ease; }
+    @keyframes goyang {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-6px); }
+      75% { transform: translateX(6px); }
+    }
+
+    .bounce-in { animation: pantul 0.6s cubic-bezier(0.3, 1.4, 0.6, 1) 0.25s both; }
+    @keyframes pantul {
+      0% { transform: scale(0); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    .riak {
+      position: absolute;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.4);
+      pointer-events: none;
+      transform: scale(0);
+      animation: riak 0.6s ease-out forwards;
+    }
+    .riak-gelap { background: rgba(128, 0, 32, 0.18); }
+    @keyframes riak {
+      from { transform: scale(0); opacity: 1; }
+      to { transform: scale(1); opacity: 0; }
+    }
+
+    #kilatan { pointer-events: none; opacity: 0; }
+    #kilatan.kilat-aktif { animation: kilat 0.45s ease-out; }
+    @keyframes kilat {
+      from { opacity: 0.85; }
+      to { opacity: 0; }
+    }
+
+    button, input, select {
+      transition: transform 0.15s ease, background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
+    }
+    button:hover:not(:disabled) { box-shadow: 0 4px 12px rgba(128, 0, 32, 0.15); }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+      .spinner { animation-iteration-count: infinite !important; animation-duration: 0.9s !important; }
+    }
+  </style>
+</head>
+<body class="bg-maroon-50 text-slate-800 min-h-screen">
+
+  <!-- SPLASH SCREEN -->
+  <div id="splash" class="fixed inset-0 z-[100] bg-maroon-700 flex flex-col items-center justify-center text-white p-6 text-center">
+    <div class="splash-logo w-24 h-24 rounded-full bg-white/15 border-4 border-white/60 flex items-center justify-center text-5xl">🚻</div>
+    <h1 class="splash-judul mt-6 text-2xl font-bold">Presensi Petugas Toilet</h1>
+    <p class="splash-sub mt-2 text-sm text-maroon-100">Memuat aplikasi…</p>
+    <div class="splash-bar mt-8 w-40 h-1.5 bg-white/25 rounded-full overflow-hidden">
+      <div class="splash-isi h-full bg-white rounded-full"></div>
+    </div>
+  </div>
+
+  <header class="sticky top-0 z-20 bg-maroon-700 text-white shadow">
+    <div class="max-w-md mx-auto px-4 py-3">
+      <h1 class="text-lg font-bold leading-tight">Presensi Petugas Toilet</h1>
+      <p id="jam" class="text-xs text-maroon-100 mt-0.5">&nbsp;</p>
+    </div>
+  </header>
+
+  <main class="max-w-md mx-auto p-4 pb-12">
+
+    <!-- LAYAR 1: FORM -->
+    <section id="layar-form" class="screen active space-y-4">
+      <div class="bg-maroon-100 border-l-4 border-maroon-700 rounded-2xl p-4 text-sm text-maroon-900">
+        <p class="font-bold mb-1">Ketentuan Presensi</p>
+        <p>Lakukan presensi <span class="font-bold">DUA KALI setiap hari kerja</span>, yaitu pada <span class="font-bold">pukul 07.00 WIB</span> dan <span class="font-bold">pukul 17.00 WIB</span>.</p>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 shadow-sm">
+        <label for="nama" class="block text-sm font-semibold mb-2">Nama Petugas <span class="text-red-600">*</span></label>
+        <input id="nama" type="text" maxlength="80" autocomplete="name" placeholder="Contoh: Budi Santoso"
+          class="w-full border-2 border-slate-300 rounded-xl px-4 py-3 text-base focus:outline-none focus:border-maroon-700">
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 shadow-sm">
+        <p class="text-sm font-semibold mb-3">Pilih Gedung <span class="text-red-600">*</span></p>
+        <div id="pilihan-gedung" class="grid grid-cols-2 gap-3"></div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 shadow-sm">
+        <label for="lantai" class="block text-sm font-semibold mb-2">Lantai <span class="text-red-600">*</span></label>
+        <select id="lantai" class="w-full border-2 border-slate-300 rounded-xl px-4 py-3 text-base bg-white focus:outline-none focus:border-maroon-700">
+          <option value="">-- Pilih Lantai --</option>
+        </select>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 shadow-sm">
+        <p class="text-sm font-semibold mb-3">Status Kerja <span class="text-red-600">*</span></p>
+        <div id="pilihan-status" class="grid grid-cols-2 gap-3"></div>
+      </div>
+
+      <p id="pesan-form" class="hidden text-sm text-red-600 font-medium text-center"></p>
+
+      <button id="btn-lanjut" type="button"
+        class="w-full bg-maroon-700 hover:bg-maroon-800 text-white text-lg font-bold py-4 rounded-2xl shadow active:scale-95">
+        Lanjut ke Kamera Selfie →
+      </button>
+    </section>
+
+    <!-- LAYAR 2: KAMERA -->
+    <section id="layar-kamera" class="screen space-y-4">
+      <div class="bg-white rounded-2xl p-3 shadow-sm">
+        <div class="relative bg-black rounded-xl overflow-hidden aspect-[3/4]">
+          <video id="video" autoplay playsinline muted class="mirror w-full h-full object-cover"></video>
+          <div id="status-kamera" class="absolute inset-0 flex items-center justify-center p-6 text-center text-white bg-black/70 text-sm font-medium">
+            Menyiapkan kamera…
+          </div>
+        </div>
+        <div class="mt-3 text-sm">
+          <p class="flex items-start gap-2">
+            <span>📍</span>
+            <span id="status-gps" class="font-medium">Mengambil lokasi…</span>
+          </p>
+        </div>
+        <p class="mt-2 text-xs text-slate-500">Foto hanya dapat diambil langsung dari kamera ini.</p>
+      </div>
+
+      <p class="text-center text-sm text-slate-600">
+        Petugas: <span id="info-petugas" class="font-semibold text-slate-800"></span>
+      </p>
+
+      <button id="btn-ambil" type="button" disabled
+        class="w-full bg-maroon-600 hover:bg-maroon-700 disabled:bg-slate-400 text-white text-lg font-bold py-5 rounded-2xl shadow active:scale-95">
+        📸 Ambil Foto
+      </button>
+
+      <div class="grid grid-cols-2 gap-3">
+        <button id="btn-kembali" type="button"
+          class="bg-white border-2 border-slate-300 py-3 rounded-2xl font-semibold active:scale-95">← Kembali</button>
+        <button id="btn-ulang-lokasi" type="button"
+          class="hidden bg-white border-2 border-maroon-700 text-maroon-700 py-3 rounded-2xl font-semibold active:scale-95">Ulang Lokasi</button>
+      </div>
+
+      <div id="bantuan-kamera" class="hidden bg-amber-50 border border-amber-300 rounded-2xl p-4 text-sm space-y-3">
+        <p>Kamera belum bisa dibuka. Pastikan izin kamera dan lokasi sudah diberikan untuk situs ini, lalu coba lagi.</p>
+        <button id="btn-coba-kamera" type="button" class="w-full bg-amber-500 text-white py-2 rounded-xl font-semibold">Coba Lagi</button>
+      </div>
+    </section>
+
+    <!-- LAYAR 3: PRATINJAU -->
+    <section id="layar-preview" class="screen space-y-4">
+      <div class="bg-white rounded-2xl p-3 shadow-sm">
+        <img id="foto-pratinjau" alt="Pratinjau foto presensi" class="w-full rounded-xl">
+      </div>
+      <p class="text-center text-sm text-slate-600">Pastikan wajah dan watermark terlihat jelas sebelum dikirim.</p>
+      <p id="pesan-preview" class="hidden text-sm text-red-600 font-medium text-center"></p>
+
+      <button id="btn-kirim" type="button"
+        class="w-full bg-maroon-700 hover:bg-maroon-800 text-white text-lg font-bold py-4 rounded-2xl shadow active:scale-95">
+        ✅ Kirim Presensi
+      </button>
+      <button id="btn-foto-ulang" type="button"
+        class="w-full bg-white border-2 border-orange-500 text-orange-600 text-lg font-bold py-4 rounded-2xl active:scale-95">
+        🔄 Foto Ulang
+      </button>
+    </section>
+
+    <!-- LAYAR 4: SUKSES -->
+    <section id="layar-sukses" class="screen space-y-4">
+      <div class="bg-white rounded-2xl p-6 text-center shadow-sm">
+        <div class="text-6xl bounce-in">✅</div>
+        <h2 class="text-xl font-bold text-maroon-700 mt-3">Presensi Berhasil Tercatat</h2>
+        <p class="text-sm text-slate-500 mt-1">Data dan foto sudah tersimpan.</p>
+        <p id="keterangan-jadwal" class="hidden mt-4 inline-block px-4 py-2 rounded-full text-sm font-bold"></p>
+      </div>
+      <div class="bg-white rounded-2xl p-4 shadow-sm">
+        <dl id="ringkasan" class="divide-y divide-slate-200 text-sm"></dl>
+      </div>
+      <button id="btn-baru" type="button"
+        class="w-full bg-maroon-700 hover:bg-maroon-800 text-white text-lg font-bold py-4 rounded-2xl shadow active:scale-95">
+        Buat Presensi Baru
+      </button>
+    </section>
+
+  </main>
+
+  <!-- OVERLAY LOADING -->
+  <div id="overlay" class="hidden fixed inset-0 z-50 bg-black/70 flex flex-col items-center justify-center text-white p-6 text-center">
+    <div class="spinner w-14 h-14 border-4 border-white border-t-transparent rounded-full"></div>
+    <p id="teks-overlay" class="mt-5 text-base font-semibold">Mengunggah foto…</p>
+    <p class="mt-1 text-xs text-maroon-100">Mohon jangan menutup halaman ini.</p>
+  </div>
+
+  <!-- EFEK KILATAN KAMERA -->
+  <div id="kilatan" class="fixed inset-0 z-40 bg-white"></div>
+
+  <canvas id="canvas" class="hidden"></canvas>
+
+  <script>
+    const API_URL = 'https://script.google.com/macros/s/AKfycbyEK4tVI7YhcYKvshqRMECCQEjJfCLPm9smnwyeyeW_9pYiMMWQKPtDw9g6FcaACorw/exec';
+
+    const GEDUNG = [
+      'REKTOR', 'WR 1', 'WR 2', 'WR 3',
+      'A', 'B', 'C', 'D', 'E', 'F',
+      'T. Mushalla Pria', 'T. Mushalla Wanita', 'Klinik UP'
+    ];
+    const LANTAI = ['Lantai 1', 'Lantai 2', 'Lantai 3'];
+    const STATUS = ['Sebelum Bekerja', 'Sesudah Bekerja'];
+    const LEBAR_FOTO_MAKS = 1080;
+    const HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+    const BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+
+    const $ = (id) => document.getElementById(id);
+
+    const state = {
+      gedung: '',
+      status: '',
+      form: null,
+      stream: null,
+      lokasi: null,
+      foto: '',
+      sedangKirim: false
+    };
+
+    function gedungLabel(g) {
+      return g;
+    }
+
+    function escapeHtml(teks) {
+      return String(teks).replace(/[&<>"']/g, (c) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[c]));
+    }
+
+    function waktuWIB(tanggal) {
+      const t = new Date(tanggal.getTime() + 7 * 60 * 60 * 1000);
+      const dua = (n) => String(n).padStart(2, '0');
+      return {
+        hari: HARI[t.getUTCDay()],
+        tanggal: t.getUTCDate(),
+        bulan: BULAN[t.getUTCMonth()],
+        tahun: t.getUTCFullYear(),
+        jam: dua(t.getUTCHours()) + ':' + dua(t.getUTCMinutes()) + ':' + dua(t.getUTCSeconds())
+      };
+    }
+
+    function teksWaktu(tanggal) {
+      const w = waktuWIB(tanggal);
+      return w.hari + ', ' + w.tanggal + ' ' + w.bulan + ' ' + w.tahun + ' ' + w.jam + ' WIB';
+    }
+
+    function tampilJam() {
+      $('jam').textContent = teksWaktu(new Date());
+    }
+
+    function buatPilihan() {
+      $('pilihan-gedung').innerHTML = GEDUNG.map((g) =>
+        '<button type="button" data-gedung="' + escapeHtml(g) + '" class="min-h-16 py-3 px-2 rounded-2xl border-2 border-slate-300 bg-white text-sm font-bold leading-tight active:scale-95">' +
+        escapeHtml(gedungLabel(g)) + '</button>'
+      ).join('');
+
+      $('pilihan-status').innerHTML = STATUS.map((s) =>
+        '<button type="button" data-status="' + escapeHtml(s) + '" class="py-4 px-2 rounded-2xl border-2 border-slate-300 bg-white text-base font-bold active:scale-95">' +
+        escapeHtml(s) + '</button>'
+      ).join('');
+
+      $('lantai').innerHTML = '<option value="">-- Pilih Lantai --</option>' +
+        LANTAI.map((l) => '<option value="' + escapeHtml(l) + '">' + escapeHtml(l) + '</option>').join('');
+    }
+
+    function tandai(containerId, atribut, nilai) {
+      document.querySelectorAll('#' + containerId + ' button').forEach((btn) => {
+        const aktif = btn.getAttribute(atribut) === nilai;
+        btn.classList.toggle('bg-maroon-700', aktif);
+        btn.classList.toggle('border-maroon-700', aktif);
+        btn.classList.toggle('text-white', aktif);
+        btn.classList.toggle('bg-white', !aktif);
+        btn.classList.toggle('border-slate-300', !aktif);
+        if (aktif) {
+          btn.classList.remove('pilih-pop');
+          void btn.offsetWidth;
+          btn.classList.add('pilih-pop');
+        }
+      });
+    }
+
+    function tampilLayar(id) {
+      document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('active', s.id === id));
+      window.scrollTo(0, 0);
+    }
+
+    function tampilPesan(id, teks) {
+      const el = $(id);
+      el.textContent = teks;
+      el.classList.toggle('hidden', !teks);
+      if (teks) {
+        el.classList.remove('goyang');
+        void el.offsetWidth;
+        el.classList.add('goyang');
+      }
+    }
+
+    function tampilOverlay(teks) {
+      $('teks-overlay').textContent = teks;
+      $('overlay').classList.remove('hidden');
+    }
+
+    function sembunyikanOverlay() {
+      $('overlay').classList.add('hidden');
+    }
+
+    function tampilStatusKamera(teks, tampil) {
+      const el = $('status-kamera');
+      el.textContent = teks;
+      el.classList.toggle('hidden', !tampil);
+    }
+
+    function cekSiapAmbil() {
+      $('btn-ambil').disabled = !(state.stream && state.lokasi);
+    }
+
+    function hentikanKamera() {
+      if (state.stream) {
+        state.stream.getTracks().forEach((t) => t.stop());
+      }
+      state.stream = null;
+      $('video').srcObject = null;
+    }
+
+    function gagalKamera(pesan) {
+      tampilStatusKamera(pesan, true);
+      $('bantuan-kamera').classList.remove('hidden');
+    }
+
+    async function mulaiKamera() {
+      hentikanKamera();
+      $('btn-ambil').disabled = true;
+      $('bantuan-kamera').classList.add('hidden');
+      tampilStatusKamera('Menyiapkan kamera…', true);
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        gagalKamera('Browser ini tidak mendukung akses kamera. Gunakan Chrome atau Safari versi terbaru.');
+        return;
+      }
+
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'user' }, width: { ideal: 1280 }, height: { ideal: 1280 } },
+          audio: false
+        });
+
+        if (!$('layar-kamera').classList.contains('active')) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+
+        state.stream = stream;
+        const video = $('video');
+        video.srcObject = stream;
+        await video.play();
+        tampilStatusKamera('', false);
+        cekSiapAmbil();
+      } catch (err) {
+        gagalKamera('Kamera tidak dapat dibuka. Pastikan izin kamera sudah diberikan untuk situs ini.');
+      }
+    }
+
+    function formatAlamat(d) {
+      const a = d.address || {};
+      const bagian = [
+        a.road,
+        a.house_number,
+        a.village || a.suburb || a.neighbourhood,
+        a.city_district || a.district,
+        a.city || a.town || a.municipality || a.county,
+        a.state
+      ].filter(Boolean);
+      const unik = bagian.filter((b, i) => bagian.indexOf(b) === i);
+      return unik.length ? unik.join(', ') : (d.display_name || '');
+    }
+
+    async function ambilAlamat(lat, lng) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 8000);
+      try {
+        const url = 'https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=18&accept-language=id' +
+          '&lat=' + encodeURIComponent(lat) + '&lon=' + encodeURIComponent(lng);
+        const res = await fetch(url, { signal: ctrl.signal });
+        if (!res.ok) return '';
+        const data = await res.json();
+        return formatAlamat(data);
+      } catch (err) {
+        return '';
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    function ambilLokasi() {
+      state.lokasi = null;
+      cekSiapAmbil();
+      $('btn-ulang-lokasi').classList.add('hidden');
+
+      if (!navigator.geolocation) {
+        $('status-gps').textContent = 'Perangkat ini tidak mendukung GPS.';
+        return;
+      }
+
+      $('status-gps').textContent = 'Mengambil lokasi…';
+
+      navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+          const lat = pos.coords.latitude;
+          const lng = pos.coords.longitude;
+          const akurasi = Math.round(pos.coords.accuracy);
+
+          $('status-gps').textContent = 'Mengambil nama alamat…';
+          const alamat = await ambilAlamat(lat, lng);
+
+          state.lokasi = { lat: lat, lng: lng, akurasi: akurasi, alamat: alamat };
+
+          const koordinat = lat.toFixed(6) + ', ' + lng.toFixed(6) + ' (akurasi ±' + akurasi + ' m)';
+          $('status-gps').innerHTML = alamat
+            ? escapeHtml(alamat) + '<br><span class="font-normal text-slate-500 text-xs">' + escapeHtml(koordinat) + '</span>'
+            : 'Alamat tidak ditemukan.<br><span class="font-normal text-slate-500 text-xs">' + escapeHtml(koordinat) + '</span>';
+          cekSiapAmbil();
+        },
+        (err) => {
+          const pesan = {
+            1: 'Izin lokasi ditolak. Aktifkan izin lokasi di pengaturan browser.',
+            2: 'Lokasi tidak terdeteksi. Pastikan GPS aktif.',
+            3: 'Waktu pengambilan lokasi habis. Coba ulang di area terbuka.'
+          }[err.code] || 'Gagal mengambil lokasi.';
+          $('status-gps').textContent = pesan;
+          $('btn-ulang-lokasi').classList.remove('hidden');
+        },
+        { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }
+      );
+    }
+
+    function pecahTeks(ctx, teks, maks) {
+      const kata = String(teks).split(' ');
+      const hasil = [];
+      let kini = '';
+      kata.forEach((k) => {
+        const coba = kini ? kini + ' ' + k : k;
+        if (kini && ctx.measureText(coba).width > maks) {
+          hasil.push(kini);
+          kini = k;
+        } else {
+          kini = coba;
+        }
+      });
+      if (kini) hasil.push(kini);
+      return hasil;
+    }
+
+    function tempelWatermark(ctx, lebar, tinggi, waktu) {
+      const teksList = [
+        'Nama: ' + state.form.nama,
+        gedungLabel(state.form.gedung) + ' - ' + state.form.lantai,
+        teksWaktu(waktu),
+        'GPS: ' + state.lokasi.lat.toFixed(6) + ', ' + state.lokasi.lng.toFixed(6)
+      ];
+
+      const pad = Math.round(lebar * 0.01);
+      const batasLebar = lebar * 0.5;
+      let ukuran = Math.round(lebar * 0.016);
+      ctx.font = 'bold ' + ukuran + 'px Arial, Helvetica, sans-serif';
+
+      while (ukuran > 10 && Math.max(...teksList.map((b) => ctx.measureText(b).width)) > batasLebar) {
+        ukuran -= 1;
+        ctx.font = 'bold ' + ukuran + 'px Arial, Helvetica, sans-serif';
+      }
+
+      if (state.lokasi.alamat) {
+        let alamatBaris = pecahTeks(ctx, 'Alamat: ' + state.lokasi.alamat, batasLebar);
+        if (alamatBaris.length > 2) {
+          alamatBaris = alamatBaris.slice(0, 2);
+          alamatBaris[1] = alamatBaris[1].replace(/\s+$/, '') + '…';
+        }
+        teksList.push(...alamatBaris);
+      }
+
+      teksList.push('Status: ' + state.form.status);
+
+      const baris = teksList.flatMap((t) => pecahTeks(ctx, t, batasLebar));
+      const lebarTeks = Math.max(...baris.map((b) => ctx.measureText(b).width));
+      const lh = Math.round(ukuran * 1.35);
+      const kotakW = lebarTeks + pad * 2;
+      const kotakH = baris.length * lh + pad * 2;
+      const x = pad;
+      const y = tinggi - kotakH - pad;
+
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+      ctx.fillRect(x, y, kotakW, kotakH);
+
+      ctx.textBaseline = 'top';
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.7)';
+      ctx.shadowBlur = 3;
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
+      baris.forEach((teks, i) => {
+        ctx.fillText(teks, x + pad, y + pad + i * lh);
+      });
+      ctx.shadowBlur = 0;
+      ctx.shadowColor = 'transparent';
+    }
+
+    function efekKilatan() {
+      const k = $('kilatan');
+      k.classList.remove('kilat-aktif');
+      void k.offsetWidth;
+      k.classList.add('kilat-aktif');
+    }
+
+    function ambilFoto() {
+      const video = $('video');
+      if (!state.stream || !state.lokasi || !video.videoWidth) return;
+
+      efekKilatan();
+
+      const waktu = new Date();
+      const lebar = Math.min(video.videoWidth, LEBAR_FOTO_MAKS);
+      const tinggi = Math.round(video.videoHeight * lebar / video.videoWidth);
+
+      const canvas = $('canvas');
+      canvas.width = lebar;
+      canvas.height = tinggi;
+      const ctx = canvas.getContext('2d');
+
+      ctx.save();
+      ctx.translate(lebar, 0);
+      ctx.scale(-1, 1);
+      ctx.drawImage(video, 0, 0, lebar, tinggi);
+      ctx.restore();
+
+      tempelWatermark(ctx, lebar, tinggi, waktu);
+
+      state.foto = canvas.toDataURL('image/jpeg', 0.85);
+      $('foto-pratinjau').src = state.foto;
+
+      hentikanKamera();
+      tampilPesan('pesan-preview', '');
+      tampilLayar('layar-preview');
+    }
+
+    function lanjutKeKamera() {
+      const nama = $('nama').value.trim().replace(/\s+/g, ' ');
+      const lantai = $('lantai').value;
+
+      if (nama.length < 3) return tampilPesan('pesan-form', 'Nama petugas wajib diisi (minimal 3 karakter).');
+      if (!state.gedung) return tampilPesan('pesan-form', 'Pilih gedung terlebih dahulu.');
+      if (!lantai) return tampilPesan('pesan-form', 'Pilih lantai terlebih dahulu.');
+      if (!state.status) return tampilPesan('pesan-form', 'Pilih status kerja terlebih dahulu.');
+
+      tampilPesan('pesan-form', '');
+      state.form = { nama: nama, gedung: state.gedung, lantai: lantai, status: state.status };
+      state.foto = '';
+      $('info-petugas').textContent = nama + ' · ' + gedungLabel(state.gedung) + ' · ' + lantai;
+
+      tampilLayar('layar-kamera');
+      mulaiKamera();
+      ambilLokasi();
+    }
+
+    async function kirimPresensi() {
+      if (state.sedangKirim || !state.foto || !state.lokasi || !state.form) return;
+
+      if (API_URL.indexOf('PASTE_') === 0) {
+        tampilPesan('pesan-preview', 'Alamat server belum diisi di index.html (variabel API_URL).');
+        return;
+      }
+
+      state.sedangKirim = true;
+      tampilPesan('pesan-preview', '');
+      tampilOverlay('Mengunggah foto ke Google Drive…');
+
+      try {
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            nama: state.form.nama,
+            gedung: state.form.gedung,
+            lantai: state.form.lantai,
+            status: state.form.status,
+            lat: state.lokasi.lat,
+            lng: state.lokasi.lng,
+            alamat: state.lokasi.alamat || '',
+            foto: state.foto
+          })
+        });
+        const data = await res.json();
+        tanganiHasil(data);
+      } catch (err) {
+        tanganiGagal(err);
+      }
+    }
+
+    function tanganiHasil(res) {
+      state.sedangKirim = false;
+      sembunyikanOverlay();
+
+      if (!res || !res.ok) {
+        tampilPesan('pesan-preview', (res && res.pesan) || 'Gagal menyimpan presensi. Silakan coba lagi.');
+        return;
+      }
+
+      const r = res.ringkasan;
+
+      const badge = $('keterangan-jadwal');
+      const ket = r.keterangan || '';
+      let warna = 'bg-red-100 text-red-700';
+      if (ket.indexOf('Tepat') === 0) warna = 'bg-emerald-100 text-emerald-800';
+      else if (ket.indexOf('Terlambat') === 0) warna = 'bg-amber-100 text-amber-800';
+      badge.textContent = ket;
+      badge.className = 'mt-4 inline-block px-4 py-2 rounded-full text-sm font-bold ' + warna;
+
+      const baris = [
+        ['Waktu', r.waktu],
+        ['Nama', r.nama],
+        ['Gedung', gedungLabel(r.gedung)],
+        ['Lantai', r.lantai],
+        ['Status', r.status],
+        ['Alamat', r.alamat],
+        ['Koordinat GPS', r.koordinat],
+        ['Nama File', r.namaFile]
+      ];
+
+      $('ringkasan').innerHTML = baris.map(([k, v]) =>
+        '<div class="py-2 flex justify-between gap-4">' +
+          '<dt class="text-slate-500 shrink-0">' + k + '</dt>' +
+          '<dd class="font-semibold text-right break-all">' + escapeHtml(v) + '</dd>' +
+        '</div>'
+      ).join('');
+
+      tampilLayar('layar-sukses');
+    }
+
+    function tanganiGagal(err) {
+      state.sedangKirim = false;
+      sembunyikanOverlay();
+      tampilPesan('pesan-preview', 'Gagal mengirim: ' + (err && err.message ? err.message : 'periksa koneksi internet, lalu coba lagi.'));
+    }
+
+    function resetForm() {
+      $('nama').value = '';
+      $('lantai').value = '';
+      state.gedung = '';
+      state.status = '';
+      state.form = null;
+      state.lokasi = null;
+      state.foto = '';
+      state.sedangKirim = false;
+      tandai('pilihan-gedung', 'data-gedung', '');
+      tandai('pilihan-status', 'data-status', '');
+      tampilPesan('pesan-form', '');
+      tampilLayar('layar-form');
+    }
+
+    function efekRiak(e) {
+      const btn = e.target.closest('button');
+      if (!btn || btn.disabled) return;
+
+      btn.classList.add('relative', 'overflow-hidden');
+      const rect = btn.getBoundingClientRect();
+      const ukuran = Math.max(rect.width, rect.height) * 2;
+
+      const riak = document.createElement('span');
+      riak.className = 'riak' + (btn.classList.contains('bg-white') ? ' riak-gelap' : '');
+      riak.style.width = ukuran + 'px';
+      riak.style.height = ukuran + 'px';
+      riak.style.left = (e.clientX - rect.left - ukuran / 2) + 'px';
+      riak.style.top = (e.clientY - rect.top - ukuran / 2) + 'px';
+
+      btn.appendChild(riak);
+      setTimeout(() => riak.remove(), 650);
+    }
+
+    function bindEvents() {
+      document.addEventListener('pointerdown', efekRiak);
+
+      $('pilihan-gedung').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-gedung]');
+        if (!btn) return;
+        state.gedung = btn.getAttribute('data-gedung');
+        tandai('pilihan-gedung', 'data-gedung', state.gedung);
+      });
+
+      $('pilihan-status').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-status]');
+        if (!btn) return;
+        state.status = btn.getAttribute('data-status');
+        tandai('pilihan-status', 'data-status', state.status);
+      });
+
+      $('btn-lanjut').addEventListener('click', lanjutKeKamera);
+
+      $('btn-kembali').addEventListener('click', () => {
+        hentikanKamera();
+        tampilLayar('layar-form');
+      });
+
+      $('btn-ambil').addEventListener('click', ambilFoto);
+      $('btn-ulang-lokasi').addEventListener('click', ambilLokasi);
+      $('btn-coba-kamera').addEventListener('click', mulaiKamera);
+
+      $('btn-foto-ulang').addEventListener('click', () => {
+        state.foto = '';
+        tampilLayar('layar-kamera');
+        mulaiKamera();
+        ambilLokasi();
+      });
+
+      $('btn-kirim').addEventListener('click', kirimPresensi);
+      $('btn-baru').addEventListener('click', resetForm);
+    }
+
+    buatPilihan();
+    bindEvents();
+    tampilJam();
+    setInterval(tampilJam, 1000);
+
+    setTimeout(() => $('splash').classList.add('selesai'), 2200);
+  </script>
+</body>
+</html>
